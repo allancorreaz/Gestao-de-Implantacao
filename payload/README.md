@@ -1,6 +1,6 @@
-# Centro de Controle da Implantação Flex Smart
+# Centro de Controle da Implantação
 
-Portal interno para acompanhar a implantação do ERP Flex Smart na Cavaguti, consolidando metodologia, etapas, atividades, tickets, movimentações, anexos, tarefas, validações, pendências, decisões, usuários, auditoria e indicadores executivos.
+Portal interno para acompanhar a implantação do ERP, consolidando metodologia, etapas, atividades, tickets, movimentações, anexos, tarefas, validações, pendências, decisões, usuários, auditoria e indicadores executivos.
 
 **Versão:** 5.0.0  
 **Tecnologia principal:** Python, FastAPI, SQLAlchemy, Jinja2, SQLite ou SQL Server  
@@ -56,9 +56,9 @@ A solução permite:
 A coluna `Ações` do relatório Movidesk pode vir como um texto único, sem quebras, por exemplo:
 
 ```text
-2 - Ação criada por FLEX SMART em 29/06/2026 18:12Boa noiteSegue no anexo...
+2 - Ação criada por Implantação ERP em 29/06/2026 18:12Boa noiteSegue no anexo...
 -----------------------------
-3 - Ação criada por Allan Correa em 30/06/2026 16:14Boa tarde! Recebido...
+3 - Ação criada por Usuário em 30/06/2026 16:14 Boa tarde! Recebido...
 ```
 
 A versão 5 identifica automaticamente:
@@ -121,7 +121,7 @@ O limite padrão é de **50 MB por arquivo** e pode ser alterado no `.env`:
 
 ```env
 MAX_ATTACHMENT_MB=50
-ATTACHMENTS_DIR=C:/FlexImplantacao/anexos
+ATTACHMENTS_DIR=C:/Implantacao/anexos
 ```
 
 ---
