@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Responsabilidades{% endblock %}
+{% block heading %}Responsáveis e matriz RACI{% endblock %}
+{% block content %}
+<section class="content-grid equal"><article class="panel"><div class="panel-header"><div><p class="eyebrow">Carga de trabalho</p><h2>Responsáveis</h2></div></div>{% for row in responsibility_rows %}<div class="owner-row"><div class="avatar small">{{ row.user.full_name[:1] }}</div><div class="owner-main"><strong>{{ row.user.full_name }}</strong><small>{{ row.user.organization }} · {{ row.user.role }}</small></div><div class="owner-counts"><span>{{ row.open }} abertas</span><span>{{ row.done }} concluídas</span></div></div>{% endfor %}</article><article class="panel"><div class="panel-header"><div><p class="eyebrow">Responsabilidade por módulo</p><h2>Quem responde pelo quê</h2></div></div>{% for m in modules %}<div class="responsibility-module"><strong>{{ m.name }}</strong><div><span><small>R — Cavaguti</small>{{ m.cavaguti_owner.full_name if m.cavaguti_owner else 'Não definido' }}</span><span><small>A — Flex Smart</small>{{ m.flex_owner.full_name if m.flex_owner else 'Não definido' }}</span><span><small>I — Diretoria</small>Diretoria Cavaguti</span></div></div>{% endfor %}</article></section>
+<section class="notice info"><strong>Legenda RACI simplificada:</strong> R = responsável pela execução; A = responsável técnico/aprovador; C = consultado; I = informado.</section>
+{% endblock %}

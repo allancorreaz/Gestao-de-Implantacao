@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Tickets Movidesk{% endblock %}
+{% block heading %}Tickets Movidesk{% endblock %}
+{% block subheading %}<p class="page-subtitle">Importação incremental do relatório Movidesk em uma única planilha. O número do ticket evita duplicidade e somente novas ações entram no histórico.</p>{% endblock %}
+{% block page_actions %}<a class="button secondary" href="/data">Importar / exportar dados</a>{% endblock %}
+{% block content %}
+{% if import_message %}<div class="notice info">{{ import_message }}</div>{% endif %}
+<section class="metric-grid six">
+    <article class="metric-card"><span>Total cadastrado</span><strong>{{ metrics.total }}</strong><small>histórico centralizado</small></article>
+    <article class="metric-card warning"><span>Tickets abertos</span><strong>{{ metrics.open }}</strong><small>exigem acompanhamento</small></article>
+    <article class="metric-card emphasis"><span>Resolvidos</span><strong>{{ metrics.resolved }}</strong><small>concluídos no Movidesk</small></article>
+    <article class="metric-card danger"><span>Bloqueiam a virada</span><strong>{{ metrics.blocking }}</strong><small>impeditivos</small></article>
+    <article class="metric-card"><span>Aguardando Flex Smart</span><strong>{{ metrics.waiting_flex }}</strong><small>ação externa</small></article>
+    <article class="metric-card"><span>Aguardando Cavaguti</span><strong>{{ metrics.waiting_cavaguti }}</strong><small>ação interna</small></article>
+</section>
+
+{% if editable %}
+<section class="panel">
+    <details class="panel form-panel" open>
+        <summary>Cadastrar ticket individualmente</summary>
+        <form method="post" action="/tickets/add" class="grid-form ticket-form">
+            <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+            <label>Número do ticket<input name="ticket_number" required placeholder="Ex.: 12345"></label>
+            <label class="wide">Título<input name="title" required placeholder="Assunto completo do chamado"></label>
+            <label>Status<select name="status">{% for value in ['ABERTO','EM_ATENDIMENTO','AGUARDANDO_FLEX','AGUARDANDO_CAVAGUTI','PENDENTE','REABERTO','RESOLVIDO','FECHADO','CANCELADO'] %}<option value="{{ value }}">{{ value|status_label }}</option>{% endfor %}</select></label>
+            <label>Urgência<select name="urgency">{% for value in ['CRITICA','ALTA','MEDIA','BAIXA'] %}<option value="{{ value }}">{{ value }}</option>{% endfor %}</select></label>
+            <label>Aguardando<select name="waiting_on">{% for value in ['FLEX_SMART','CAVAGUTI','DIRETORIA','NINGUEM'] %}<option value="{{ value }}">{{ value|status_label }}</option>{% endfor %}</select></label>
+            <label>Data de abertura<input type="datetime-local" name="opened_at"></label>
+            <label>Prazo<input type="date" name="due_date"></label>
+            <label>Módulo<select name="module_id"><option value="">Classificar automaticamente</option>{% for module in modules %}<option value="{{ module.id }}">{{ module.name }}</option>{% endfor %}</select></label>
+            <label>Etapa<select name="stage_id"><option value="">Não vinculada</option>{% for stage in stages %}<option value="{{ stage.id }}">{{ stage.stage_number }} — {{ stage.name }}</option>{% endfor %}</select></label>
+            <label class="wide">Atividade do modelo<select name="activity_id"><option value="">Não vinculada</option>{% for activity in activities %}<option value="{{ activity.id }}">Etapa {{ activity.stage.stage_number }} · {{ activity.external_task_id }} — {{ activity.title }}</option>{% endfor %}</select></label>
+            <label>Categoria<input name="category"></label>
+            <label>Serviço<input name="service"></label>
+            <label>Solicitante<input name="requester" value="Cavaguti"></label>
+            <label>Responsável no Movidesk<input name="movidesk_owner"></label>
+            <label class="wide">URL do ticket<input type="url" name="ticket_url" placeholder="https://flexsmart.movidesk.com/Ticket/Edit/..."></label>
+            <label class="wide">Tags<input name="tags" placeholder="implantação; produto; importação"></label>
+            <label class="checkbox-line"><input type="checkbox" name="blocks_go_live"> Bloqueia a virada</label>
+            <label class="wide">Justificativa<textarea name="justification" rows="3" placeholder="Justificativa ou motivo atual informado no Movidesk"></textarea></label>
+            <label class="wide">Descrição<textarea name="description" rows="4"></textarea></label>
+            <label class="wide">Notas internas<textarea name="internal_notes" rows="3"></textarea></label>
+            <button class="button primary" type="submit">Cadastrar ticket</button>
+        </form>
+    </details>
+</section>
+{% endif %}
+
+<section class="panel">
+    <div class="panel-header"><div><p class="eyebrow">Acompanhamento</p><h2>Lista de tickets</h2></div><span>{{ ticket_rows|length }} resultado(s)</span></div>
+    <form method="get" class="filters advanced-filters">
+        <label>Status<select name="status"><option value="">Todos</option>{% for value in ['ABERTO','EM_ATENDIMENTO','AGUARDANDO_FLEX','AGUARDANDO_CAVAGUTI','PENDENTE','REABERTO','RESOLVIDO','FECHADO','CANCELADO'] %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ value|status_label }}</option>{% endfor %}</select></label>
+        <label>Urgência<select name="urgency"><option value="">Todas</option>{% for value in ['CRITICA','ALTA','MEDIA','BAIXA'] %}<option value="{{ value }}" {% if selected_urgency == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></label>
+        <label>Aguardando<select name="waiting_on"><option value="">Todos</option>{% for value in ['FLEX_SMART','CAVAGUTI','DIRETORIA','NINGUEM'] %}<option value="{{ value }}" {% if selected_waiting == value %}selected{% endif %}>{{ value|status_label }}</option>{% endfor %}</select></label>
+        <label>Módulo<select name="module_id"><option value="0">Todos</option>{% for module in modules %}<option value="{{ module.id }}" {% if selected_module == module.id %}selected{% endif %}>{{ module.name }}</option>{% endfor %}</select></label>
+        <label class="search-field">Pesquisa<input name="q" value="{{ search }}" placeholder="Número, título, categoria ou descrição"></label>
+        <button class="button secondary" type="submit">Filtrar</button>
+        <a class="text-link clear-filter" href="/tickets">Limpar</a>
+    </form>
+    <div class="ticket-board">
+        {% for row in ticket_rows %}
+        <a class="ticket-list-card {% if row.ticket.blocks_go_live and row.ticket.status not in ['RESOLVIDO','FECHADO','CANCELADO'] %}ticket-blocker{% endif %}" href="/tickets/{{ row.ticket.id }}">
+            <div class="ticket-list-header">
+                <span class="ticket-number">#{{ row.ticket.ticket_number }}</span>
+                <span class="status-pill {{ row.ticket.status|status_class }}">{{ row.ticket.status|status_label }}</span>
+                <span class="priority {{ row.ticket.urgency|priority_class }}">{{ row.ticket.urgency }}</span>
+            </div>
+            <h3>{{ row.ticket.title }}</h3>
+            <p>{{ row.ticket.description or 'Sem descrição cadastrada.' }}</p>
+            <div class="ticket-list-meta">
+                <span><small>Módulo</small>{{ row.ticket.module.name if row.ticket.module else 'Não classificado' }}</span>
+                <span><small>Aguardando</small>{{ row.ticket.waiting_on|status_label }}</span>
+                <span><small>Última atualização</small>{{ row.ticket.updated_at|fmt_date }}</span>
+                <span class="{% if row.idle_days >= 7 %}danger-text{% endif %}"><small>Sem movimentação</small>{{ row.idle_days }} dia(s)</span>
+                <span><small>Movimentações</small>{{ row.ticket.movements|length }}</span>
+            </div>
+            {% if row.ticket.blocks_go_live and row.ticket.status not in ['RESOLVIDO','FECHADO','CANCELADO'] %}<div class="ticket-blocker-strip">Bloqueia a virada</div>{% endif %}
+        </a>
+        {% else %}<div class="empty-state large-empty"><strong>Nenhum ticket encontrado.</strong><span>Cadastre manualmente ou importe o relatório XLSX/CSV do Movidesk.</span></div>{% endfor %}
+    </div>
+</section>
+{% endblock %}

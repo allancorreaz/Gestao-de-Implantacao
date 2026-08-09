@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Módulos e checklists{% endblock %}
+{% block heading %}Módulos e checklists{% endblock %}
+{% block subheading %}<p class="page-subtitle">Critérios operacionais específicos da Cavaguti, com status calculado por checklists, aprovações, pendências, dependências e tickets.</p>{% endblock %}
+
+{% block content %}
+<section class="module-card-grid">
+{% for row in modules %}
+<a class="module-card" href="/modules/{{ row.module.id }}">
+    <div class="module-card-top">
+        <span class="order-number">{{ "%02d"|format(row.module.display_order) }}</span>
+        <span class="status-pill {{ row.status|status_class }}">{{ row.status|status_label }}</span>
+    </div>
+    <h2>{{ row.module.name }}</h2>
+    <p>{{ row.module.description }}</p>
+    <div class="module-stats-inline">
+        <span><b>{{ row.validations_done }}/{{ row.validations_total }}</b> validações</span>
+        <span><b>{{ row.criteria_done }}/{{ row.criteria_total }}</b> critérios</span>
+        <span><b>{{ row.tickets_open }}</b> tickets abertos</span>
+        <span><b>{{ row.blockers|length }}</b> bloqueadores</span>
+    </div>
+    <div class="owner-pair">
+        <span><small>Cavaguti</small>{{ row.module.cavaguti_owner.full_name if row.module.cavaguti_owner else 'Não definido' }}</span>
+        <span><small>Referência Flex</small>{{ row.module.flex_owner.full_name if row.module.flex_owner else 'Não definido' }}</span>
+    </div>
+    <div class="progress-line"><span style="width: {{ row.progress }}%"></span></div>
+    <div class="progress-meta"><strong>{{ row.progress }}%</strong><span>Prazo: {{ row.module.due_date|fmt_date }}</span></div>
+</a>
+{% endfor %}
+</section>
+{% endblock %}

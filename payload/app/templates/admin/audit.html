@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Auditoria e rastreio{% endblock %}
+{% block heading %}Auditoria e rastreio{% endblock %}
+{% block subheading %}<p class="page-subtitle">Alterações da aplicação, importações e mudanças realizadas diretamente no SQL Server.</p>{% endblock %}
+
+{% block content %}
+<section class="panel filter-panel">
+    <form method="get" class="filter-row">
+        <label>Ação<select name="action"><option value="">Todas</option>{% for value in actions %}<option value="{{ value }}" {% if selected_action == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></label>
+        <label>Entidade<select name="entity_type"><option value="">Todas</option>{% for value in entities %}<option value="{{ value }}" {% if selected_entity == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></label>
+        <button class="button secondary" type="submit">Filtrar</button>
+    </form>
+</section>
+
+<section class="panel">
+    <div class="panel-header"><div><p class="eyebrow">Aplicação</p><h2>Eventos registrados</h2></div><span>{{ logs|length }} exibidos</span></div>
+    <div class="table-wrap"><table><thead><tr><th>Data</th><th>Usuário</th><th>Ação</th><th>Entidade</th><th>Descrição</th><th>Origem</th></tr></thead><tbody>
+    {% for item in logs %}<tr><td>{{ item.created_at|fmt_date }}</td><td>{{ item.user.full_name if item.user else 'Sistema' }}</td><td><strong>{{ item.action }}</strong></td><td>{{ item.entity_type }}{% if item.entity_id %} #{{ item.entity_id }}{% endif %}</td><td>{{ item.description }}<details><summary>Dados técnicos</summary><small>Antes: {{ item.before_json or '{}' }}</small><small>Depois: {{ item.after_json or '{}' }}</small></details></td><td>{{ item.ip_address or '—' }}<small>{{ item.user_agent[:70] }}</small></td></tr>{% else %}<tr><td colspan="6">Nenhum evento encontrado.</td></tr>{% endfor %}
+    </tbody></table></div>
+</section>
+
+<section class="content-grid equal">
+    <article class="panel">
+        <div class="panel-header"><div><p class="eyebrow">Importações</p><h2>Processamentos em massa</h2></div></div>
+        <div class="table-wrap"><table><thead><tr><th>Data</th><th>Cadastro</th><th>Resultado</th></tr></thead><tbody>{% for job in jobs %}<tr><td>{{ job.started_at|fmt_date }}</td><td>{{ job.registry }}<small>{{ job.file_name }}</small></td><td>{{ job.created_count }} criados · {{ job.updated_count }} atualizados · {{ job.error_count }} erros<small>{{ job.status }}</small></td></tr>{% else %}<tr><td colspan="3">Nenhuma importação registrada.</td></tr>{% endfor %}</tbody></table></div>
+    </article>
+    <article class="panel">
+        <div class="panel-header"><div><p class="eyebrow">SQL Server</p><h2>Alterações diretas no banco</h2></div></div>
+        <div class="table-wrap"><table><thead><tr><th>Data</th><th>Tabela</th><th>Operação</th><th>Origem</th></tr></thead><tbody>{% for item in db_logs %}<tr><td>{{ item.changed_at|fmt_date }}</td><td>{{ item.table_name }}</td><td>{{ item.operation }}</td><td>{{ item.login_name }}<small>{{ item.host_name }} · {{ item.app_name }}</small></td></tr>{% else %}<tr><td colspan="4">Sem registros. No SQL Server, execute o script de triggers fornecido no projeto.</td></tr>{% endfor %}</tbody></table></div>
+    </article>
+</section>
+{% endblock %}

@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Matriz de dependências{% endblock %}
+{% block heading %}Matriz de dependências{% endblock %}
+{% block content %}
+<p class="muted">A seta indica que o módulo da esquerda precisa avançar antes do módulo da direita.</p>
+{% if editable %}<details class="panel form-panel"><summary>Adicionar dependência</summary><form method="post" action="/dependencies/add" class="grid-form"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><label>Antecessor<select name="predecessor_module_id">{% for m in modules %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}</select></label><label>Sucessor<select name="successor_module_id">{% for m in modules %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}</select></label><label class="wide">Descrição<textarea name="description"></textarea></label><label class="checkbox-line"><input type="checkbox" name="is_critical"> Dependência crítica</label><button class="button primary" type="submit">Adicionar</button></form></details>{% endif %}
+<section class="dependency-list">{% for item in dependencies %}<article class="dependency-row {% if item.is_critical %}critical{% endif %}"><div class="dependency-node"><strong>{{ item.predecessor.name }}</strong><small>{{ item.predecessor.status|status_label }}</small></div><div class="dependency-arrow"><span>→</span><small>{% if item.is_critical %}CRÍTICA{% else %}Dependência{% endif %}</small></div><div class="dependency-node"><strong>{{ item.successor.name }}</strong><small>{{ item.successor.status|status_label }}</small></div><p>{{ item.description }}</p></article>{% endfor %}</section>
+{% endblock %}

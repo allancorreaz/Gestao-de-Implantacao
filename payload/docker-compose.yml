@@ -1,0 +1,53 @@
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: flex-implantacao-sql
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Developer"
+      MSSQL_SA_PASSWORD: "${DB_ADMIN_PASSWORD}"
+    ports:
+      - "${SQL_PORT:-1433}:1433"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+      - ./backups:/var/opt/mssql/backups
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$${MSSQL_SA_PASSWORD}\" -C -Q \"SELECT 1\" || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  portal:
+    build: .
+    container_name: flex-implantacao-portal
+    restart: unless-stopped
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      APP_NAME: "Centro de Controle da Implantacao Flex Smart"
+      APP_HOST: "0.0.0.0"
+      APP_PORT: "8000"
+      SECRET_KEY: "${SECRET_KEY}"
+      HTTPS_ONLY: "${HTTPS_ONLY:-false}"
+      DB_SERVER: "sqlserver"
+      DB_PORT: "1433"
+      DB_NAME: "${DB_NAME:-FlexImplantacao}"
+      DB_USER: "${DB_USER:-flexportal}"
+      DB_PASSWORD: "${DB_PASSWORD}"
+      DB_ADMIN_USER: "sa"
+      DB_ADMIN_PASSWORD: "${DB_ADMIN_PASSWORD}"
+      INITIAL_ADMIN_USERNAME: "${INITIAL_ADMIN_USERNAME:-admin}"
+      INITIAL_ADMIN_PASSWORD: "${INITIAL_ADMIN_PASSWORD}"
+      INITIAL_ADMIN_FULL_NAME: "${INITIAL_ADMIN_FULL_NAME:-Administrador do Portal}"
+    ports:
+      - "${APP_HTTP_PORT:-8000}:8000"
+    volumes:
+      - ./data:/app/data
+
+volumes:
+  sqlserver_data:
+
+

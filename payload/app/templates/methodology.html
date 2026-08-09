@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Etapas da implantação{% endblock %}
+{% block heading %}Etapas oficiais da implantação{% endblock %}
+{% block subheading %}<p class="page-subtitle">Modelo da Flex Smart importado com status, progresso e bloqueios calculados automaticamente.</p>{% endblock %}
+
+{% block content %}
+{% if import_message %}<div class="notice info">{{ import_message }}</div>{% endif %}
+
+<section class="metric-grid six">
+    <article class="metric-card"><span>Etapas importadas</span><strong>{{ stage_rows|length }}</strong><small>Etapa 0 + 32 oficiais</small></article>
+    <article class="metric-card"><span>Atividades exibidas</span><strong>{{ activities|length }}</strong><small>conforme filtros</small></article>
+    <article class="metric-card emphasis"><span>Etapas concluídas</span><strong>{{ stage_rows|selectattr('status','equalto','CONCLUIDO')|list|length }}</strong><small>aprovadas</small></article>
+    <article class="metric-card"><span>Aguardando aprovação</span><strong>{{ stage_rows|selectattr('status','equalto','AGUARDANDO_APROVACAO')|list|length }}</strong><small>execução finalizada</small></article>
+    <article class="metric-card danger"><span>Bloqueadas</span><strong>{{ stage_rows|selectattr('status','equalto','BLOQUEADO')|list|length }}</strong><small>tickets impeditivos</small></article>
+    <article class="metric-card"><span>Não aplicáveis</span><strong>{{ stage_rows|selectattr('status','equalto','NAO_APLICAVEL')|list|length }}</strong><small>fora do escopo</small></article>
+</section>
+
+{% if editable %}
+<details class="panel form-panel import-panel">
+    <summary>Importar ou atualizar o modelo da Flex Smart</summary>
+    <form method="post" action="/methodology/import" enctype="multipart/form-data" class="grid-form">
+        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+        <label class="wide">Arquivo XLSX<input type="file" name="file" accept=".xlsx" required></label>
+        <label class="checkbox-line"><input type="checkbox" name="replace"> Substituir toda a estrutura atual</label>
+        <p class="form-help wide">Sem marcar “substituir”, o portal atualiza títulos, setores e pautas sem apagar o andamento já registrado.</p>
+        <button class="button primary" type="submit">Importar modelo</button>
+    </form>
+</details>
+{% endif %}
+
+<section class="panel">
+    <div class="panel-header">
+        <div><p class="eyebrow">Visão macro</p><h2>Progresso das etapas</h2></div>
+        <span class="status-pill status-neutral">Status calculado</span>
+    </div>
+    <div class="stage-card-grid">
+        {% for row in stage_rows %}
+        <a class="stage-card" href="/stages/{{ row.stage.id }}">
+            <div class="stage-card-top">
+                <span class="stage-badge">{% if row.stage.stage_number == 0 %}00{% else %}{{ "%02d"|format(row.stage.stage_number) }}{% endif %}</span>
+                <span class="status-pill {{ row.status|status_class }}">{{ row.status|status_label }}</span>
+            </div>
+            <h3>{{ row.stage.name }}</h3>
+            <div class="progress-line"><span style="width: {{ row.progress }}%"></span></div>
+            <div class="stage-card-meta"><strong>{{ row.progress }}%</strong><span>{{ row.completed_count }}/{{ row.applicable_count }} aprovadas</span></div>
+            <div class="stage-card-stats">
+                <span><b>{{ row.in_progress_count }}</b> em andamento</span>
+                <span><b>{{ row.awaiting_count }}</b> aguardando</span>
+                <span><b>{{ row.tickets_open }}</b> tickets</span>
+            </div>
+        </a>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="panel">
+    <div class="panel-header"><div><p class="eyebrow">Detalhamento</p><h2>Atividades do modelo</h2></div><span>{{ activities|length }} resultado(s)</span></div>
+    <form method="get" class="filters advanced-filters">
+        <label>Etapa<select name="stage"><option value="-1">Todas</option>{% for row in stage_rows %}<option value="{{ row.stage.stage_number }}" {% if selected_stage == row.stage.stage_number %}selected{% endif %}>{{ row.stage.stage_number }} — {{ row.stage.name }}</option>{% endfor %}</select></label>
+        <label>Tipo<select name="task_type"><option value="">Todos</option>{% for item in types %}<option value="{{ item }}" {% if selected_type == item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
+        <label>Setor<select name="sector"><option value="">Todos</option>{% for item in sectors %}<option value="{{ item }}" {% if selected_sector == item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
+        <label>Status<select name="status"><option value="">Todos</option>{% for item in ['NAO_INICIADO','EM_ANDAMENTO','BLOQUEADO','AGUARDANDO_APROVACAO','CONCLUIDO','NAO_APLICAVEL'] %}<option value="{{ item }}" {% if selected_status == item %}selected{% endif %}>{{ item|status_label }}</option>{% endfor %}</select></label>
+        <label class="search-field">Pesquisa<input name="q" value="{{ search }}" placeholder="ID, título, setor ou pauta"></label>
+        <button class="button secondary" type="submit">Aplicar filtros</button>
+        <a class="text-link clear-filter" href="/methodology">Limpar</a>
+    </form>
+    <div class="table-wrap extra-wide">
+        <table>
+            <thead><tr><th>Etapa</th><th>ID</th><th>Atividade</th><th>Tipo / setor</th><th>Status automático</th><th>Progresso</th><th>Tickets</th></tr></thead>
+            <tbody>
+            {% for row in activities %}
+            <tr>
+                <td><a href="/stages/{{ row.activity.stage.id }}" class="stage-inline">{{ "%02d"|format(row.activity.stage.stage_number) }}</a></td>
+                <td><code>{{ row.activity.external_task_id }}</code></td>
+                <td><strong>{{ row.activity.title }}</strong><small>{{ row.activity.agenda or 'Sem pauta informada' }}</small></td>
+                <td><span class="entity-chip">{{ row.activity.task_type or 'Sem tipo' }}</span><small>{{ row.activity.sector or 'Setor não informado' }}</small></td>
+                <td><span class="status-pill {{ row.status|status_class }}">{{ row.status|status_label }}</span></td>
+                <td><div class="progress-cell"><div class="progress-line"><span style="width: {{ row.progress }}%"></span></div><b>{{ row.progress }}%</b></div></td>
+                <td>{% if row.ticket_count %}<span class="ticket-count">{{ row.ticket_count }}</span>{% else %}—{% endif %}</td>
+            </tr>
+            {% else %}<tr><td colspan="7" class="empty-state">Nenhuma atividade encontrada para os filtros selecionados.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

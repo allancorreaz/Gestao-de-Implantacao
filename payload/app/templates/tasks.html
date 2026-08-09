@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Tarefas{% endblock %}
+{% block heading %}Tarefas da implantação{% endblock %}
+{% block subheading %}<p class="page-subtitle">Administradores criam e atribuem. Usuários padrão assumem, atualizam o status e registram observações.</p>{% endblock %}
+
+{% block content %}
+{% if is_admin %}
+<details class="panel form-panel"><summary>Nova tarefa</summary>
+<form method="post" action="/tasks/add" class="grid-form">
+<input type="hidden" name="_csrf" value="{{ csrf_token }}">
+<label>Título<input name="title" required></label>
+<label>Módulo<select name="module_id">{% for m in modules %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}</select></label>
+<label>Responsável<select name="responsible_id"><option value="">Sem responsável</option>{% for u in users %}<option value="{{ u.id }}">{{ u.full_name }}</option>{% endfor %}</select></label>
+<label>Prioridade<select name="priority">{% for v in ['CRITICA','ALTA','MEDIA','BAIXA'] %}<option>{{ v }}</option>{% endfor %}</select></label>
+<label>Impacto<select name="impact">{% for v in ['CRITICO','ALTO','MEDIO','BAIXO'] %}<option>{{ v }}</option>{% endfor %}</select></label>
+<label>Prazo<input type="date" name="due_date"></label>
+<label class="checkbox-line"><input type="checkbox" name="blocks_go_live"> Bloqueia virada</label>
+<label class="wide">Descrição<textarea name="description"></textarea></label>
+<button class="button primary" type="submit">Criar tarefa</button>
+</form></details>
+{% endif %}
+<section class="panel"><div class="table-wrap"><table><thead><tr><th>Tarefa</th><th>Módulo</th><th>Responsável</th><th>Prioridade</th><th>Prazo</th><th>Status</th><th>Ação</th></tr></thead><tbody>
+{% for item in tasks %}
+<tr>
+<td><a href="/tasks/{{ item.id }}"><strong>#{{ item.id }} · {{ item.title }}</strong></a>{% if item.blocks_go_live %}<small class="danger-text">Bloqueia a virada</small>{% endif %}</td>
+<td>{{ item.module.name if item.module else 'Geral' }}</td>
+<td>{{ item.responsible.full_name if item.responsible else 'Não definido' }}</td>
+<td><span class="priority {{ item.priority|priority_class }}">{{ item.priority }}</span></td>
+<td>{{ item.due_date|fmt_date }}</td>
+<td><span class="status-pill {{ item.status|status_class }}">{{ item.status|status_label }}</span></td>
+<td><a class="mini-button" href="/tasks/{{ item.id }}">Abrir</a>{% if can_operate_tasks and (not item.responsible_id or item.responsible_id == user.id or is_admin) %}<form method="post" action="/tasks/{{ item.id }}/claim" class="inline-form"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><button class="mini-button" type="submit">Assumir</button></form>{% endif %}</td>
+</tr>
+{% else %}<tr><td colspan="7">Nenhuma tarefa cadastrada.</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% endblock %}

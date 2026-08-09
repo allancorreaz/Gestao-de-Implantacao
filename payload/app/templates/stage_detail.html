@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Etapa {{ stage_row.stage.stage_number }}{% endblock %}
+{% block heading %}Etapa {{ "%02d"|format(stage_row.stage.stage_number) }} — {{ stage_row.stage.name }}{% endblock %}
+{% block subheading %}<p class="page-subtitle">{{ stage_row.activity_count }} atividade(s) do modelo oficial · status calculado sem seleção manual.</p>{% endblock %}
+{% block page_actions %}<a class="button secondary" href="/methodology">Voltar às etapas</a>{% endblock %}
+{% block content %}
+<section class="stage-detail-hero">
+    <article class="panel stage-summary-card">
+        <div class="stage-summary-primary">
+            <span class="status-pill large {{ stage_row.status|status_class }}">{{ stage_row.status|status_label }}</span>
+            <div class="big-number small-number">{{ stage_row.progress }}%</div>
+            <div class="progress-line large"><span style="width: {{ stage_row.progress }}%"></span></div>
+        </div>
+        <div class="stage-summary-grid">
+            <div><span>Aplicáveis</span><strong>{{ stage_row.applicable_count }}</strong></div>
+            <div><span>Aprovadas</span><strong>{{ stage_row.completed_count }}</strong></div>
+            <div><span>Aguardando aprovação</span><strong>{{ stage_row.awaiting_count }}</strong></div>
+            <div><span>Em andamento</span><strong>{{ stage_row.in_progress_count }}</strong></div>
+            <div><span>Bloqueadas</span><strong>{{ stage_row.blocked_count }}</strong></div>
+            <div><span>Tickets abertos</span><strong>{{ stage_row.tickets_open }}</strong></div>
+        </div>
+    </article>
+    <aside class="panel stage-rule-card">
+        <p class="eyebrow">Regra do status</p>
+        <h2>Como esta etapa é calculada</h2>
+        <ul class="plain-list">
+            <li><b>Bloqueado:</b> existe ticket impeditivo aberto.</li>
+            <li><b>Aguardando aprovação:</b> execução concluída, mas ainda sem aceite.</li>
+            <li><b>Concluído:</b> todas as atividades aplicáveis foram aprovadas.</li>
+            <li><b>Não aplicável:</b> nenhuma atividade desta etapa faz parte do escopo.</li>
+        </ul>
+    </aside>
+</section>
+
+<section class="panel">
+    <div class="panel-header"><div><p class="eyebrow">Execução</p><h2>Atividades da etapa</h2></div><span>{{ activity_rows|length }} atividade(s)</span></div>
+    <div class="activity-accordion-list">
+        {% for row in activity_rows %}
+        <details class="activity-card" id="activity-{{ row.activity.id }}">
+            <summary>
+                <div class="activity-summary-main">
+                    <code>{{ row.activity.external_task_id }}</code>
+                    <div><strong>{{ row.activity.title }}</strong><small>{{ row.activity.task_type }} · {{ row.activity.sector or 'Setor não informado' }}</small></div>
+                </div>
+                <div class="activity-summary-status">
+                    {% if row.tickets %}<span class="ticket-count">{{ row.tickets|length }} ticket(s)</span>{% endif %}
+                    <span class="status-pill {{ row.status|status_class }}">{{ row.status|status_label }}</span>
+                    <b>{{ row.progress }}%</b>
+                </div>
+            </summary>
+            <div class="activity-card-body">
+                <div class="activity-description">
+                    <p class="eyebrow">Pauta original</p>
+                    <p>{{ row.activity.agenda or 'Nenhuma pauta informada no modelo.' }}</p>
+                    {% if row.tickets %}
+                    <div class="linked-ticket-box">
+                        <strong>Tickets vinculados</strong>
+                        {% for ticket in row.tickets %}<a href="/tickets/{{ ticket.id }}">#{{ ticket.ticket_number }} — {{ ticket.title }} <span class="status-pill {{ ticket.status|status_class }}">{{ ticket.status|status_label }}</span></a>{% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+                {% if editable %}
+                <form method="post" action="/activities/{{ row.activity.id }}/update" class="activity-edit-form">
+                    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                    <div class="activity-checks">
+                        <label class="check-card"><input type="checkbox" name="applicable" {% if row.activity.applicable %}checked{% endif %}><span><b>Aplicável</b><small>Faz parte do escopo Cavaguti</small></span></label>
+                        <label class="check-card"><input type="checkbox" name="started" {% if row.activity.started %}checked{% endif %}><span><b>Iniciada</b><small>Trabalho ou ticket já começou</small></span></label>
+                        <label class="check-card"><input type="checkbox" name="completed" {% if row.activity.completed %}checked{% endif %}><span><b>Execução concluída</b><small>Entrega pronta para validação</small></span></label>
+                        <label class="check-card approval-check"><input type="checkbox" name="approved" {% if row.activity.approved %}checked{% endif %}><span><b>Aprovada</b><small>Aceite formal da Cavaguti</small></span></label>
+                    </div>
+                    <div class="grid-form compact-form">
+                        <label>Módulo<select name="module_id"><option value="">Sem módulo</option>{% for module in modules %}<option value="{{ module.id }}" {% if row.activity.module_id == module.id %}selected{% endif %}>{{ module.name }}</option>{% endfor %}</select></label>
+                        <label>Responsável Cavaguti<select name="responsible_cavaguti_id"><option value="">Não definido</option>{% for person in users %}<option value="{{ person.id }}" {% if row.activity.responsible_cavaguti_id == person.id %}selected{% endif %}>{{ person.full_name }}</option>{% endfor %}</select></label>
+                        <label>Referência Flex<select name="responsible_flex_id"><option value="">Não definido</option>{% for person in users %}<option value="{{ person.id }}" {% if row.activity.responsible_flex_id == person.id %}selected{% endif %}>{{ person.full_name }}</option>{% endfor %}</select></label>
+                        <label>Prazo<input type="date" name="due_date" value="{{ row.activity.due_date.isoformat() if row.activity.due_date else '' }}"></label>
+                        <label class="wide">Notas e evidências<textarea name="notes" rows="3">{{ row.activity.notes }}</textarea></label>
+                        <button class="button primary" type="submit">Salvar atividade</button>
+                    </div>
+                </form>
+                {% else %}
+                <div class="read-only-grid"><span><small>Aplicável</small>{{ 'Sim' if row.activity.applicable else 'Não' }}</span><span><small>Iniciada</small>{{ 'Sim' if row.activity.started else 'Não' }}</span><span><small>Execução concluída</small>{{ 'Sim' if row.activity.completed else 'Não' }}</span><span><small>Aprovada</small>{{ 'Sim' if row.activity.approved else 'Não' }}</span></div>
+                {% endif %}
+            </div>
+        </details>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

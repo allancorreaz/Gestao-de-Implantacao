@@ -1,0 +1,14 @@
+{
+  "name": "Centro de Controle da Implantação Flex Smart",
+  "short_name": "Implantação Flex",
+  "description": "Painel de acompanhamento da implantação do ERP Flex Smart na Cavaguti.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f7fb",
+  "theme_color": "#175c8c",
+  "icons": [
+    {"src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png"}
+  ]
+}

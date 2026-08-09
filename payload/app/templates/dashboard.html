@@ -1,0 +1,235 @@
+{% extends "base.html" %}
+{% block title %}Visão executiva{% endblock %}
+{% block heading %}Visão executiva da implantação{% endblock %}
+{% block subheading %}<p class="page-subtitle">Resumo automático das 32 etapas, atividades, tickets, importações e critérios de aprovação.</p>{% endblock %}
+
+{% block content %}
+<section class="notice info"><strong>Base de conhecimento Flex Smart:</strong> dentro do Movidesk, clique em <b>Central de Ajuda</b> para acessar a documentação e os artigos oficiais da Flex Smart.</section>
+<section class="notice warning"><strong>Percentual auditável:</strong> o avanço não é digitado livremente. Ele é calculado pelas atividades oficiais aplicáveis: não iniciada 0%, iniciada 50%, executada aguardando aprovação 90% e aprovada 100%. Atividades não aplicáveis ficam fora da média; tickets bloqueadores impedem conclusão e reduzem a etapa. Use o detalhamento das etapas para conferir a origem de cada ponto percentual.</section>
+<section class="hero-grid executive-hero">
+    <article class="hero-progress">
+        <div>
+            <p class="eyebrow">Percentual geral</p>
+            <div class="big-number">{{ metrics.project_progress }}%</div>
+            <p class="muted">Calculado automaticamente pelas etapas oficiais aplicáveis.</p>
+            {% if metrics.current_stage %}
+            <div class="current-stage-box">
+                <small>Etapa atual</small>
+                <strong>Etapa {{ metrics.current_stage.stage.stage_number }} — {{ metrics.current_stage.stage.name }}</strong>
+                <span>{{ metrics.current_stage.progress }}% concluído</span>
+            </div>
+            {% endif %}
+        </div>
+        <div class="ring" style="--progress: {{ metrics.project_progress }}">
+            <span>{{ metrics.project_progress }}%</span>
+        </div>
+    </article>
+    <article class="go-live-card {% if metrics.can_go_live %}ready{% else %}blocked{% endif %}">
+        <div>
+            <p class="eyebrow">Semáforo da virada</p>
+            <h2>{% if metrics.can_go_live %}PODE VIRAR{% else %}AINDA NÃO PODE VIRAR{% endif %}</h2>
+            <p>{% if metrics.can_go_live %}Todas as etapas aplicáveis estão aprovadas e não há bloqueadores.{% else %}Existem {{ metrics.blockers|length }} bloqueador(es) explícito(s), além de etapas ainda não aprovadas.{% endif %}</p>
+        </div>
+        <span class="go-live-dot"></span>
+        <div class="go-live-footer">
+            <span>Previsão: {{ project.planned_go_live|fmt_date }}</span>
+            <a href="/pendencies">Ver impedimentos</a>
+        </div>
+    </article>
+</section>
+
+<section class="metric-grid eight">
+    <article class="metric-card emphasis"><span>Etapas concluídas</span><strong>{{ metrics.stages_completed }}</strong><small>de {{ metrics.stages_total }}</small></article>
+    <article class="metric-card"><span>Aguardando aprovação</span><strong>{{ metrics.stages_awaiting }}</strong><small>execução finalizada</small></article>
+    <article class="metric-card danger"><span>Etapas bloqueadas</span><strong>{{ metrics.stages_blocked }}</strong><small>exigem ação</small></article>
+    <article class="metric-card"><span>Atividades do modelo</span><strong>{{ metrics.activities_total }}</strong><small>{{ metrics.activities_completed }} aprovadas</small></article>
+    <article class="metric-card"><span>Tickets abertos</span><strong>{{ metrics.tickets_open }}</strong><small>{{ metrics.tickets_resolved }} resolvidos</small></article>
+    <article class="metric-card warning"><span>Tickets sem atualização</span><strong>{{ metrics.tickets_stale }}</strong><small>há 7 dias ou mais</small></article>
+    <article class="metric-card"><span>Registros importados</span><strong>{{ "{:,.0f}".format(metrics.imported_records).replace(',', '.') }}</strong><small>{{ metrics.import_success_rate }}% de sucesso</small></article>
+    <article class="metric-card"><span>Validação de dados</span><strong>{{ metrics.validation_rate }}%</strong><small>{{ metrics.validation_done }} de {{ metrics.validation_total }}</small></article>
+</section>
+
+<section class="content-grid chart-grid">
+    <article class="panel chart-panel">
+        <div class="panel-header"><div><p class="eyebrow">Metodologia</p><h2>Situação das etapas</h2></div><a class="text-link" href="/methodology">Abrir etapas</a></div>
+        <canvas id="stageStatusChart" class="dashboard-chart" height="230" aria-label="Distribuição das etapas por status"></canvas>
+        <div id="stageStatusLegend" class="chart-legend"></div>
+    </article>
+    <article class="panel chart-panel">
+        <div class="panel-header"><div><p class="eyebrow">Movidesk</p><h2>Tickets por status</h2></div><a class="text-link" href="/tickets">Abrir tickets</a></div>
+        <canvas id="ticketStatusChart" class="dashboard-chart" height="230" aria-label="Tickets por status"></canvas>
+    </article>
+    <article class="panel chart-panel">
+        <div class="panel-header"><div><p class="eyebrow">Responsabilidade</p><h2>Quem estamos aguardando</h2></div></div>
+        <canvas id="waitingChart" class="dashboard-chart" height="230" aria-label="Tickets abertos por parte aguardada"></canvas>
+    </article>
+</section>
+
+<section class="content-grid two-thirds">
+    <article class="panel">
+        <div class="panel-header">
+            <div><p class="eyebrow">Cronograma visual</p><h2>Andamento das etapas oficiais</h2></div>
+            <span class="status-pill status-neutral">{{ metrics.stages_total }} etapas</span>
+        </div>
+        <div class="stage-progress-list">
+            {% for row in metrics.stages %}
+            {% if row.stage.stage_number > 0 %}
+            <a class="stage-progress-row" href="/stages/{{ row.stage.id }}">
+                <div class="stage-number">{{ "%02d"|format(row.stage.stage_number) }}</div>
+                <div class="stage-progress-main">
+                    <div class="module-title-line">
+                        <div>
+                            <strong>{{ row.stage.name }}</strong>
+                            <small>{{ row.completed_count }} concluída(s) · {{ row.awaiting_count }} aguardando aprovação · {{ row.tickets_open }} ticket(s) aberto(s)</small>
+                        </div>
+                        <span class="status-pill {{ row.status|status_class }}">{{ row.status|status_label }}</span>
+                    </div>
+                    <div class="progress-line"><span style="width: {{ row.progress }}%"></span></div>
+                </div>
+                <strong class="stage-percent">{{ row.progress }}%</strong>
+            </a>
+            {% endif %}
+            {% endfor %}
+        </div>
+    </article>
+
+    <aside class="panel">
+        <div class="panel-header"><div><p class="eyebrow">Tempo sem movimentação</p><h2>Envelhecimento dos tickets</h2></div></div>
+        <canvas id="agingChart" class="dashboard-chart compact" height="200" aria-label="Envelhecimento dos tickets abertos"></canvas>
+        <div class="panel-divider"></div>
+        <div class="panel-header compact-header"><div><p class="eyebrow">Risco de esquecimento</p><h3>Tickets parados</h3></div></div>
+        <div class="compact-ticket-list">
+            {% for ticket, days in metrics.stale_tickets %}
+            <a href="/tickets/{{ ticket.id }}">
+                <span class="ticket-number">#{{ ticket.ticket_number }}</span>
+                <div><strong>{{ ticket.title }}</strong><small>{{ days }} dias sem atualização · aguardando {{ ticket.waiting_on|status_label }}</small></div>
+            </a>
+            {% else %}<p class="empty-state">Nenhum ticket aberto há mais de sete dias.</p>{% endfor %}
+        </div>
+    </aside>
+</section>
+
+<section class="content-grid equal">
+    <article class="panel">
+        <div class="panel-header"><div><p class="eyebrow">Risco</p><h2>Pendências prioritárias</h2></div><a class="text-link" href="/pendencies">Ver todas</a></div>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Pendência</th><th>Prioridade</th><th>Responsável</th><th>Bloqueia</th></tr></thead>
+                <tbody>
+                {% for item in critical_pendencies %}
+                    <tr>
+                        <td><strong>{{ item.title }}</strong><small>{{ item.module.name if item.module else 'Geral' }}</small></td>
+                        <td><span class="priority {{ item.priority|priority_class }}">{{ item.priority }}</span></td>
+                        <td>{{ item.responsible.full_name if item.responsible else 'Não definido' }}</td>
+                        <td>{% if item.blocks_go_live %}<span class="blocker-label">Sim</span>{% else %}Não{% endif %}</td>
+                    </tr>
+                {% else %}<tr><td colspan="4" class="empty-state">Sem pendências abertas.</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </article>
+
+    <article class="panel">
+        <div class="panel-header"><div><p class="eyebrow">Histórico</p><h2>Últimas movimentações dos tickets</h2></div><a class="text-link" href="/tickets">Ver tickets</a></div>
+        <div class="timeline dense">
+            {% for movement in metrics.recent_movements %}
+            <div class="timeline-item">
+                <span class="timeline-dot"></span>
+                <div>
+                    <small>{{ movement.movement_date|fmt_date }} · Ticket #{{ movement.ticket.ticket_number }}</small>
+                    <strong>{{ movement.author or 'Autor não informado' }} — {{ movement.movement_type|status_label }}</strong>
+                    <p>{{ movement.description }}</p>
+                </div>
+            </div>
+            {% else %}<p class="empty-state">Cadastre os tickets e suas movimentações para alimentar este histórico.</p>{% endfor %}
+        </div>
+    </article>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const chartData = {
+    stages: {{ metrics.stage_status_chart|tojson }},
+    tickets: {{ metrics.ticket_status_chart|tojson }},
+    waiting: {{ metrics.ticket_waiting_chart|tojson }},
+    aging: {{ metrics.ticket_aging_chart|tojson }}
+};
+
+const palette = ['#0f6d83', '#2e8b78', '#d09b32', '#c34f4f', '#7a6ba7', '#718096', '#3a7ca5'];
+const labelMap = {
+    'NAO_INICIADO': 'Não iniciado', 'EM_ANDAMENTO': 'Em andamento', 'BLOQUEADO': 'Bloqueado',
+    'AGUARDANDO_APROVACAO': 'Aguardando aprovação', 'CONCLUIDO': 'Concluído', 'NAO_APLICAVEL': 'Não aplicável',
+    'ABERTO': 'Aberto', 'EM_ATENDIMENTO': 'Em atendimento', 'AGUARDANDO_FLEX': 'Aguardando Flex Smart',
+    'AGUARDANDO_CAVAGUTI': 'Aguardando Cavaguti', 'PENDENTE': 'Pendente', 'REABERTO': 'Reaberto',
+    'RESOLVIDO': 'Resolvido', 'FECHADO': 'Fechado', 'CANCELADO': 'Cancelado',
+    'FLEX_SMART': 'Flex Smart', 'CAVAGUTI': 'Cavaguti', 'DIRETORIA': 'Diretoria', 'NINGUEM': 'Ninguém'
+};
+const niceLabel = value => labelMap[value] || value.replaceAll('_', ' ').replace(/\b\w/g, c => c.toUpperCase());
+
+function setupCanvas(canvas) {
+    if (!canvas) return null;
+    const ratio = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = Math.max(320, rect.width) * ratio;
+    canvas.height = Number(canvas.getAttribute('height') || 220) * ratio;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(ratio, ratio);
+    return {ctx, width: Math.max(320, rect.width), height: Number(canvas.getAttribute('height') || 220)};
+}
+
+function drawDonut(canvasId, legendId, data) {
+    const setup = setupCanvas(document.getElementById(canvasId));
+    if (!setup) return;
+    const {ctx, width, height} = setup;
+    const total = data.reduce((sum, item) => sum + item.value, 0);
+    const cx = width * 0.38, cy = height / 2, radius = Math.min(height * 0.34, 76);
+    ctx.lineWidth = 22;
+    ctx.lineCap = 'butt';
+    let angle = -Math.PI / 2;
+    if (!total) {
+        ctx.strokeStyle = '#e6edf1'; ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2); ctx.stroke();
+    } else {
+        data.forEach((item, index) => {
+            const slice = (item.value / total) * Math.PI * 2;
+            ctx.strokeStyle = palette[index % palette.length];
+            ctx.beginPath(); ctx.arc(cx, cy, radius, angle, angle + slice); ctx.stroke();
+            angle += slice;
+        });
+    }
+    ctx.fillStyle = '#173042'; ctx.textAlign = 'center'; ctx.font = '700 28px system-ui'; ctx.fillText(total, cx, cy + 4);
+    ctx.fillStyle = '#71808c'; ctx.font = '12px system-ui'; ctx.fillText('etapas', cx, cy + 24);
+    const legend = document.getElementById(legendId);
+    if (legend) legend.innerHTML = data.map((item, i) => `<span><i style="background:${palette[i % palette.length]}"></i>${niceLabel(item.label)} <b>${item.value}</b></span>`).join('');
+}
+
+function drawBars(canvasId, data, options = {}) {
+    const setup = setupCanvas(document.getElementById(canvasId));
+    if (!setup) return;
+    const {ctx, width, height} = setup;
+    const left = options.left || 126, right = 26, top = 14, bottom = 18;
+    const max = Math.max(1, ...data.map(item => item.value));
+    const rowHeight = (height - top - bottom) / Math.max(1, data.length);
+    ctx.font = '12px system-ui';
+    data.forEach((item, index) => {
+        const y = top + index * rowHeight + rowHeight * 0.2;
+        const barHeight = Math.min(18, rowHeight * 0.56);
+        ctx.fillStyle = '#edf2f5'; ctx.fillRect(left, y, width - left - right, barHeight);
+        ctx.fillStyle = palette[index % palette.length]; ctx.fillRect(left, y, (width - left - right) * item.value / max, barHeight);
+        ctx.fillStyle = '#425466'; ctx.textAlign = 'right'; ctx.fillText(niceLabel(item.label), left - 10, y + barHeight - 4);
+        ctx.textAlign = 'left'; ctx.font = '700 12px system-ui'; ctx.fillText(item.value, Math.min(width - right - 18, left + (width - left - right) * item.value / max + 7), y + barHeight - 4);
+        ctx.font = '12px system-ui';
+    });
+}
+
+function renderCharts() {
+    drawDonut('stageStatusChart', 'stageStatusLegend', chartData.stages);
+    drawBars('ticketStatusChart', chartData.tickets);
+    drawBars('waitingChart', chartData.waiting);
+    drawBars('agingChart', chartData.aging, {left: 88});
+}
+window.addEventListener('load', renderCharts);
+let resizeTimer;
+window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(renderCharts, 150); });
+</script>
+{% endblock %}

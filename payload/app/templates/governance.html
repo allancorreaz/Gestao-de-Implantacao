@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Governança da implantação{% endblock %}
+{% block heading %}Governança executiva{% endblock %}
+{% block subheading %}<p>Progresso comprovado, confiabilidade, envelhecimento, riscos e escalonamentos.</p>{% endblock %}
+{% block page_actions %}{% if is_admin %}<form method="post" action="/governance/snapshots/create"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="notes" value="Snapshot manual"><button class="button" type="submit">Registrar snapshot agora</button></form>{% endif %}{% endblock %}
+{% block content %}
+<div class="metric-grid">
+  <article class="metric-card"><span>Progresso comprovado</span><strong>{{ evidence.progress }}%</strong><small>Baseado em critérios e aprovações</small></article>
+  <article class="metric-card"><span>Confiabilidade</span><strong>{{ evidence.confidence }}%</strong><small>Responsável, prazo, evidência e atualização</small></article>
+  <article class="metric-card"><span>Atividades aprovadas</span><strong>{{ evidence.approved }}/{{ evidence.total }}</strong><small>{{ evidence.waiting }} aguardando aprovação</small></article>
+  <article class="metric-card"><span>Sem responsável</span><strong>{{ evidence.without_owner }}</strong><small>{{ evidence.without_due }} sem prazo</small></article>
+  <article class="metric-card"><span>Tickets críticos parados</span><strong>{{ aging.stale_tickets|length }}</strong><small>Sem atualização há 8 dias ou mais</small></article>
+  <article class="metric-card"><span>Tarefas vencidas</span><strong>{{ aging.overdue_tasks|length }}</strong><small>Prazo ultrapassado</small></article>
+</div>
+<div class="content-grid two-columns">
+<section class="panel"><div class="panel-header"><h2>Envelhecimento dos tickets</h2></div>
+<table><thead><tr><th>Faixa</th><th>Quantidade</th><th>Leitura</th></tr></thead><tbody>
+<tr><td>0–3 dias</td><td>{{ aging.buckets['0_3'] }}</td><td>Normal</td></tr><tr><td>4–7 dias</td><td>{{ aging.buckets['4_7'] }}</td><td>Atenção</td></tr><tr><td>8–15 dias</td><td>{{ aging.buckets['8_15'] }}</td><td>Crítico</td></tr><tr><td>Acima de 15 dias</td><td>{{ aging.buckets['16_plus'] }}</td><td>Escalonamento</td></tr>
+</tbody></table></section>
+<section class="panel"><div class="panel-header"><h2>Bloqueios de virada</h2></div>{% for item in blockers %}<div class="list-row"><strong>{{ item.title }}</strong><span class="badge danger">Bloqueia virada</span><p>{{ item.description }}</p></div>{% else %}<p class="muted-text">Nenhum bloqueio de virada aberto.</p>{% endfor %}</section>
+</div>
+<section class="panel"><div class="panel-header"><h2>Escalonamento recomendado</h2><p>O sistema leva o problema acompanhado de impacto e solução proposta.</p></div>
+<table><thead><tr><th>Origem</th><th>Assunto</th><th>Dias</th><th>Impacto</th><th>Solução sugerida</th></tr></thead><tbody>{% for e in escalations %}<tr><td>{{ e.type }} {{ e.reference }}</td><td>{{ e.title }}</td><td>{{ e.days }}</td><td>{{ e.impact }}</td><td>{{ e.solution }}</td></tr>{% else %}<tr><td colspan="5">Nenhum escalonamento recomendado agora.</td></tr>{% endfor %}</tbody></table></section>
+<section class="panel"><div class="panel-header"><h2>Riscos prioritários</h2><a href="/governance/risks">Gerenciar riscos</a></div><table><thead><tr><th>Risco</th><th>Probabilidade</th><th>Impacto</th><th>Pontuação</th><th>Status</th></tr></thead><tbody>{% for r in risks %}<tr><td>{{ r.title }}</td><td>{{ r.probability }}</td><td>{{ r.impact }}</td><td>{{ r.score }}</td><td>{{ r.status }}</td></tr>{% else %}<tr><td colspan="5">Nenhum risco registrado.</td></tr>{% endfor %}</tbody></table></section>
+<section class="panel"><div class="panel-header"><h2>Evolução semanal</h2></div><table><thead><tr><th>Data</th><th>Progresso</th><th>Confiabilidade</th><th>Bloqueios</th><th>Riscos críticos</th><th>Virada</th></tr></thead><tbody>{% for s in snapshots %}<tr><td>{{ s.reference_date|fmt_date }}</td><td>{{ s.progress_percent }}%</td><td>{{ s.confidence_percent }}%</td><td>{{ s.open_blockers }}</td><td>{{ s.critical_risks }}</td><td>{{ s.go_live_readiness }}%</td></tr>{% else %}<tr><td colspan="6">O primeiro snapshot será gerado automaticamente.</td></tr>{% endfor %}</tbody></table></section>
+{% endblock %}

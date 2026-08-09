@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Usuários e acessos{% endblock %}
+{% block heading %}Usuários e acessos{% endblock %}
+{% block subheading %}<p class="page-subtitle">Crie perfis, limite permissões e acompanhe o último acesso de cada pessoa.</p>{% endblock %}
+
+{% block content %}
+<section class="metric-grid compact-grid">
+    <article class="metric-card"><small>Total</small><strong>{{ users|length }}</strong><span>usuários cadastrados</span></article>
+    <article class="metric-card"><small>Administradores</small><strong>{{ users|selectattr('role','equalto','ADMIN')|list|length }}</strong><span>controle total</span></article>
+    <article class="metric-card"><small>Usuários padrão</small><strong>{{ users|selectattr('role','equalto','PADRAO')|list|length }}</strong><span>operam tarefas e CRM</span></article>
+    <article class="metric-card"><small>Somente leitura</small><strong>{{ (users|selectattr('role','equalto','CONSULTA')|list|length) + (users|selectattr('role','equalto','DIRETORIA')|list|length) }}</strong><span>sem alteração de dados</span></article>
+</section>
+
+<details class="panel form-panel" open>
+    <summary>Novo usuário</summary>
+    <form method="post" action="/admin/users/add" class="grid-form">
+        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+        <label>Usuário de acesso<input name="username" required maxlength="80" placeholder="nome.sobrenome"></label>
+        <label>Nome completo<input name="full_name" required maxlength="140"></label>
+        <label>E-mail<input type="email" name="email"></label>
+        <label>Organização<input name="organization" value="Cavaguti"></label>
+        <label>Perfil<select name="role" required>{% for value, label in manageable_roles.items() %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+        <label>Senha temporária<input type="password" name="password" required autocomplete="new-password" placeholder="Mínimo 10 caracteres"></label>
+        <label class="checkbox-line"><input type="checkbox" name="must_change_password" checked> Exigir troca de senha no primeiro acesso</label>
+        <button class="button primary" type="submit">Criar usuário</button>
+    </form>
+</details>
+
+<section class="panel">
+    <div class="panel-header"><div><p class="eyebrow">Controle de acesso</p><h2>Usuários cadastrados</h2></div></div>
+    <div class="table-wrap"><table>
+        <thead><tr><th>Usuário</th><th>Perfil</th><th>Organização</th><th>Último acesso</th><th>Situação</th><th>Configuração</th></tr></thead>
+        <tbody>
+        {% for item in users %}
+        <tr>
+            <td><strong>{{ item.full_name }}</strong><small>{{ item.username }}{% if item.email %} · {{ item.email }}{% endif %}</small></td>
+            <td><span class="status-pill status-neutral">{{ item.role }}</span>{% if item.is_super_admin %}<small>Administrador principal</small>{% endif %}</td>
+            <td>{{ item.organization }}</td>
+            <td>{{ item.last_login_at|fmt_date }}<small>{{ item.last_login_ip or 'IP não registrado' }}</small>{% if item.last_logout_at %}<small>Última saída: {{ item.last_logout_at|fmt_date }}</small>{% endif %}{% if item.failed_login_count %}<small class="danger-text">Falhas recentes: {{ item.failed_login_count }}</small>{% endif %}</td>
+            <td>{% if item.active %}<span class="status-pill status-success">Ativo</span>{% else %}<span class="status-pill status-danger">Inativo</span>{% endif %}{% if item.must_change_password %}<small>Troca de senha pendente</small>{% endif %}</td>
+            <td>
+                {% if (item.is_super_admin or item.role == 'ADMIN') and not can_manage_admins and item.id != user.id %}
+                <span class="status-pill status-muted">Protegido</span><small>Somente o administrador principal pode gerenciar esta conta.</small>
+                {% else %}
+                <details class="row-details"><summary>Editar</summary>
+                    <form method="post" action="/admin/users/{{ item.id }}/update" class="stack-form">
+                        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                        <label>Nome<input name="full_name" value="{{ item.full_name }}" required></label>
+                        <label>E-mail<input type="email" name="email" value="{{ item.email }}"></label>
+                        <label>Perfil<select name="role" {% if item.is_super_admin and item.id != user.id %}disabled{% endif %}>
+                            {% for value, label in role_labels.items() %}
+                                {% if value != 'ADMIN' or can_manage_admins or item.role == 'ADMIN' %}
+                                <option value="{{ value }}" {% if item.role == value %}selected{% endif %}>{{ label }}</option>
+                                {% endif %}
+                            {% endfor %}
+                        </select></label>
+                        <label>Organização<input name="organization" value="{{ item.organization }}"></label>
+                        <label class="checkbox-line"><input type="checkbox" name="active" {% if item.active %}checked{% endif %}> Ativo</label>
+                        <label class="checkbox-line"><input type="checkbox" name="must_change_password" {% if item.must_change_password %}checked{% endif %}> Exigir troca de senha</label>
+                        <button class="mini-button" type="submit">Salvar</button>
+                    </form>
+                    <form method="post" action="/admin/users/{{ item.id }}/reset-password" class="stack-form reset-form">
+                        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                        <label>Nova senha temporária<input type="password" name="password" required></label>
+                        <button class="mini-button" type="submit">Redefinir senha</button>
+                    </form>
+                </details>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table></div>
+</section>
+
+<section class="panel">
+    <div class="panel-header"><div><p class="eyebrow">Rastreabilidade de acesso</p><h2>Últimos acessos e tentativas</h2></div><span>{{ access_logs|length }} evento(s)</span></div>
+    <div class="table-wrap"><table>
+        <thead><tr><th>Data</th><th>Usuário informado</th><th>Evento</th><th>Resultado</th><th>IP</th><th>Dispositivo / navegador</th><th>Detalhes</th></tr></thead>
+        <tbody>
+        {% for log in access_logs %}
+        <tr>
+            <td>{{ log.created_at|fmt_date }}</td>
+            <td><strong>{{ log.user.full_name if log.user else log.username_attempted or 'Não identificado' }}</strong><small>{{ log.username_attempted }}</small></td>
+            <td>{{ log.event_type }}</td>
+            <td>{% if log.success %}<span class="status-pill status-success">Sucesso</span>{% else %}<span class="status-pill status-danger">Falha</span>{% endif %}</td>
+            <td>{{ log.ip_address or '—' }}</td>
+            <td class="wrap-cell">{{ log.user_agent or '—' }}</td>
+            <td>{{ log.details or '—' }}</td>
+        </tr>
+        {% else %}<tr><td colspan="7">Nenhum acesso registrado.</td></tr>{% endfor %}
+        </tbody>
+    </table></div>
+</section>
+
+{% endblock %}

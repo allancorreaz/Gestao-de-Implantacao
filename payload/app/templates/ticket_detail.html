@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% block title %}Ticket #{{ ticket.ticket_number }}{% endblock %}
+{% block heading %}Ticket #{{ ticket.ticket_number }}{% endblock %}
+{% block subheading %}<p class="page-subtitle">{{ ticket.title }}</p>{% endblock %}
+{% block page_actions %}<a class="button secondary" href="/tickets">Voltar aos tickets</a><a class="button primary" href="https://www.flexsmart.movidesk.com/" target="_blank" rel="noopener">Ir ao Movidesk e procurar #{{ ticket.ticket_number }}</a>{% endblock %}
+{% block content %}
+{% if import_message %}<div class="notice info">{{ import_message }}</div>{% endif %}
+<section class="notice info"><strong>Consulta externa:</strong> para conferir a sequência exatamente como aparece no atendimento original, abra o Movidesk e pesquise pelo ticket <b>#{{ ticket.ticket_number }}</b>.</section>
+<section class="ticket-detail-hero">
+    <article class="panel ticket-main-summary {% if ticket.blocks_go_live and ticket.status not in ['RESOLVIDO','FECHADO','CANCELADO'] %}ticket-blocker{% endif %}">
+        <div class="ticket-detail-tags">
+            <span class="status-pill large {{ ticket.status|status_class }}">{{ ticket.status|status_label }}</span>
+            <span class="priority {{ ticket.urgency|priority_class }}">{{ ticket.urgency }}</span>
+            {% if ticket.blocks_go_live %}<span class="blocker-label">Bloqueia a virada</span>{% endif %}
+        </div>
+        <h2>{{ ticket.title }}</h2>
+        <div class="ticket-description ticket-rich-text">{{ (ticket.description or 'Sem descrição cadastrada.')|format_ticket_text }}</div>
+        {% if ticket.justification %}<div class="notice info"><b>Justificativa atual:</b> {{ ticket.justification }}</div>{% endif %}
+        <div class="ticket-facts-grid">
+            <div><small>Aguardando</small><strong>{{ ticket.waiting_on|status_label }}</strong></div>
+            <div><small>Responsável Movidesk</small><strong>{{ ticket.movidesk_owner or 'Não informado' }}</strong></div>
+            <div><small>Idade do ticket</small><strong>{{ age_days }} dia(s)</strong></div>
+            <div><small>Sem movimentação</small><strong class="{% if idle_days >= 7 %}danger-text{% endif %}">{{ idle_days }} dia(s)</strong></div>
+            <div><small>Abertura</small><strong>{{ ticket.opened_at|fmt_date }}</strong></div>
+            <div><small>Prazo</small><strong>{{ ticket.due_date|fmt_date }}</strong></div>
+        </div>
+    </article>
+    <aside class="panel linkage-card">
+        <p class="eyebrow">Vinculação ao projeto</p>
+        <div class="linkage-list">
+            <div><small>Módulo</small><strong>{{ ticket.module.name if ticket.module else 'Não classificado' }}</strong></div>
+            <div><small>Etapa</small><strong>{% if ticket.stage %}Etapa {{ ticket.stage.stage_number }} — {{ ticket.stage.name }}{% else %}Não vinculada{% endif %}</strong></div>
+            <div><small>Atividade</small><strong>{% if ticket.activity %}{{ ticket.activity.external_task_id }} — {{ ticket.activity.title }}{% else %}Não vinculada{% endif %}</strong></div>
+            <div><small>Categoria / serviço</small><strong>{{ ticket.category or '—' }}{% if ticket.service %} · {{ ticket.service }}{% endif %}</strong></div>
+            <div><small>Tags</small><strong>{{ ticket.tags or '—' }}</strong></div>
+        </div>
+    </aside>
+</section>
+
+{% if editable %}
+<section class="content-grid equal">
+    <details class="panel form-panel">
+        <summary>Editar dados do ticket</summary>
+        <form method="post" action="/tickets/{{ ticket.id }}/update" class="grid-form ticket-form">
+            <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+            <label class="wide">Título<input name="title" required value="{{ ticket.title }}"></label>
+            <label>Status<select name="status">{% for value in ['ABERTO','EM_ATENDIMENTO','AGUARDANDO_FLEX','AGUARDANDO_CAVAGUTI','PENDENTE','REABERTO','RESOLVIDO','FECHADO','CANCELADO'] %}<option value="{{ value }}" {% if ticket.status == value %}selected{% endif %}>{{ value|status_label }}</option>{% endfor %}</select></label>
+            <label>Urgência<select name="urgency">{% for value in ['CRITICA','ALTA','MEDIA','BAIXA'] %}<option value="{{ value }}" {% if ticket.urgency == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></label>
+            <label>Aguardando<select name="waiting_on">{% for value in ['FLEX_SMART','CAVAGUTI','DIRETORIA','NINGUEM'] %}<option value="{{ value }}" {% if ticket.waiting_on == value %}selected{% endif %}>{{ value|status_label }}</option>{% endfor %}</select></label>
+            <label>Prazo<input type="date" name="due_date" value="{{ ticket.due_date.isoformat() if ticket.due_date else '' }}"></label>
+            <label>Módulo<select name="module_id"><option value="">Sem módulo</option>{% for module in modules %}<option value="{{ module.id }}" {% if ticket.module_id == module.id %}selected{% endif %}>{{ module.name }}</option>{% endfor %}</select></label>
+            <label>Etapa<select name="stage_id"><option value="">Sem etapa</option>{% for stage in stages %}<option value="{{ stage.id }}" {% if ticket.stage_id == stage.id %}selected{% endif %}>{{ stage.stage_number }} — {{ stage.name }}</option>{% endfor %}</select></label>
+            <label class="wide">Atividade<select name="activity_id"><option value="">Sem atividade</option>{% for activity in activities %}<option value="{{ activity.id }}" {% if ticket.activity_id == activity.id %}selected{% endif %}>Etapa {{ activity.stage.stage_number }} · {{ activity.external_task_id }} — {{ activity.title }}</option>{% endfor %}</select></label>
+            <label>Categoria<input name="category" value="{{ ticket.category }}"></label>
+            <label>Serviço<input name="service" value="{{ ticket.service }}"></label>
+            <label>Solicitante<input name="requester" value="{{ ticket.requester }}"></label>
+            <label>Responsável Movidesk<input name="movidesk_owner" value="{{ ticket.movidesk_owner }}"></label>
+            <label class="wide">URL<input type="url" name="ticket_url" value="{{ ticket.ticket_url }}"></label>
+            <label class="wide">Tags<input name="tags" value="{{ ticket.tags }}"></label>
+            <label class="checkbox-line"><input type="checkbox" name="blocks_go_live" {% if ticket.blocks_go_live %}checked{% endif %}> Bloqueia a virada</label>
+            <label class="wide">Justificativa<textarea name="justification" rows="3">{{ ticket.justification }}</textarea></label>
+            <label class="wide">Descrição<textarea name="description" rows="4">{{ ticket.description }}</textarea></label>
+            <label class="wide">Notas internas<textarea name="internal_notes" rows="3">{{ ticket.internal_notes }}</textarea></label>
+            <button class="button primary" type="submit">Salvar ticket</button>
+        </form>
+    </details>
+
+    <article class="panel movement-form-panel">
+        <p class="eyebrow">Histórico manual</p>
+        <h2>Adicionar movimentação</h2>
+        <p>Registre respostas, solicitações, mudanças de status e qualquer movimentação recebida por e-mail ou visualizada no Movidesk.</p>
+        <form method="post" action="/tickets/{{ ticket.id }}/movements/add" class="grid-form">
+            <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+            <label>Data e hora<input type="datetime-local" name="movement_date" value="{{ now_value if now_value is defined else '' }}" required></label>
+            <label>Autor<input name="author" required placeholder="Nome de quem respondeu"></label>
+            <label>Organização<select name="organization"><option value="Flex Smart">Flex Smart</option><option value="Cavaguti">Cavaguti</option><option value="Outro">Outro</option></select></label>
+            <label>Tipo<select name="movement_type"><option value="RESPOSTA">Resposta</option><option value="SOLICITACAO">Solicitação</option><option value="ATUALIZACAO">Atualização</option><option value="REUNIAO">Reunião</option><option value="VALIDACAO">Validação</option><option value="ENCERRAMENTO">Encerramento</option></select></label>
+            <label>Status após<select name="status_after"><option value="">Manter atual</option>{% for value in ['ABERTO','EM_ATENDIMENTO','AGUARDANDO_FLEX','AGUARDANDO_CAVAGUTI','PENDENTE','REABERTO','RESOLVIDO','FECHADO','CANCELADO'] %}<option value="{{ value }}">{{ value|status_label }}</option>{% endfor %}</select></label>
+            <label>Aguardando após<select name="waiting_on_after"><option value="">Manter atual</option>{% for value in ['FLEX_SMART','CAVAGUTI','DIRETORIA','NINGUEM'] %}<option value="{{ value }}">{{ value|status_label }}</option>{% endfor %}</select></label>
+            <label class="wide">Descrição da movimentação<textarea name="description" rows="5" required></textarea></label>
+            <label class="wide">Link de evidência<input type="url" name="evidence_url" placeholder="Link para arquivo, ticket ou documento"></label>
+            <button class="button primary" type="submit">Registrar movimentação</button>
+        </form>
+    </article>
+</section>
+{% endif %}
+
+<section class="panel ticket-attachments-panel">
+    <div class="panel-header">
+        <div><p class="eyebrow">Documentação do atendimento</p><h2>Anexos do ticket</h2></div>
+        <span>{{ attachments|length }} arquivo(s)</span>
+    </div>
+    <p class="section-help">Os arquivos ficam armazenados fora da pasta pública. O download exige login e gera registro de auditoria. Limite por arquivo: {{ max_attachment_mb }} MB.</p>
+    {% if can_add_interactions %}
+    <form method="post" action="/tickets/{{ ticket.id }}/attachments/add" enctype="multipart/form-data" class="attachment-upload-form">
+        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+        <label class="wide">Selecionar arquivo(s)<input type="file" name="files" multiple required></label>
+        <label>Vincular à movimentação
+            <select name="movement_id">
+                <option value="">Anexo geral do ticket</option>
+                {% for movement in movements %}
+                <option value="{{ movement.id }}">{{ movement.movement_date|fmt_date }} · {{ movement.author or 'Autor não informado' }}{% if movement.external_action_number %} · Ação #{{ movement.external_action_number }}{% endif %}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label class="wide">Descrição do anexo<input name="description" placeholder="Ex.: PDF validado pela diretoria, print do erro ou planilha de retorno"></label>
+        <button class="button primary" type="submit">Anexar ao ticket</button>
+    </form>
+    {% endif %}
+    <div class="attachment-list">
+        {% for attachment in attachments %}
+        <article class="attachment-card">
+            <div class="attachment-icon">📎</div>
+            <div class="attachment-info">
+                <strong>{{ attachment.original_name }}</strong>
+                <small>{{ attachment.size_bytes|fmt_size }} · {{ attachment.content_type or 'Tipo não informado' }} · {{ attachment.created_at|fmt_date }}</small>
+                {% if attachment.description %}<p>{{ attachment.description }}</p>{% endif %}
+                <small>Enviado por {{ attachment.uploaded_by.full_name if attachment.uploaded_by else 'usuário não informado' }}{% if attachment.movement %} · Vinculado à ação {% if attachment.movement.external_action_number %}#{{ attachment.movement.external_action_number }}{% else %}de {{ attachment.movement.movement_date|fmt_date }}{% endif %}{% endif %}</small>
+            </div>
+            <a class="button secondary" href="/tickets/{{ ticket.id }}/attachments/{{ attachment.id }}/download">Baixar</a>
+        </article>
+        {% else %}
+        <div class="empty-state"><strong>Nenhum arquivo anexado.</strong><span>Documentos, imagens, planilhas, PDFs, áudios, vídeos e demais formatos podem ser registrados aqui.</span></div>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="content-grid equal">
+    <article class="panel">
+        <div class="panel-header"><div><p class="eyebrow">CRM interno</p><h2>Observações, perguntas e evidências</h2></div><span>{{ interactions|length }} registro(s)</span></div>
+        {% if can_add_interactions %}
+        <form method="post" action="/crm/add" class="stack-form">
+            <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+            <input type="hidden" name="entity_type" value="TICKET">
+            <input type="hidden" name="entity_id" value="{{ ticket.id }}">
+            <input type="hidden" name="return_to" value="/tickets/{{ ticket.id }}">
+            <label>Tipo<select name="interaction_type"><option value="OBSERVACAO">Observação</option><option value="PERGUNTA">Pergunta</option><option value="RESPOSTA">Resposta</option><option value="EVIDENCIA">Evidência</option></select></label>
+            <label>Assunto<input name="subject"></label>
+            <label>Conteúdo<textarea name="content" rows="4" required></textarea></label>
+            <label>Responsável<select name="assigned_to_id"><option value="">Sem responsável</option>{% for item in users %}<option value="{{ item.id }}">{{ item.full_name }}</option>{% endfor %}</select></label>
+            <button class="button primary" type="submit">Registrar</button>
+        </form>
+        {% endif %}
+    </article>
+    <article class="panel">
+        <div class="crm-feed compact-feed">
+        {% for item in interactions %}
+            <article class="crm-entry"><div class="crm-entry-meta"><span class="status-pill status-neutral">{{ item.interaction_type|status_label }}</span><small>{{ item.created_at|fmt_date }}</small></div><div class="crm-entry-body"><h3>{{ item.subject or 'Sem assunto' }}</h3><p>{{ item.content }}</p><small>{{ item.created_by.full_name if item.created_by else 'Sistema' }}{% if item.assigned_to %} · Responsável: {{ item.assigned_to.full_name }}{% endif %}</small></div></article>
+        {% else %}<div class="empty-state">Nenhuma interação interna registrada.</div>{% endfor %}
+        </div>
+    </article>
+</section>
+
+<section class="panel">
+    <div class="panel-header"><div><p class="eyebrow">Rastreabilidade</p><h2>Histórico completo</h2></div><span>{{ movements|length }} movimentação(ões)</span></div>
+    <div class="ticket-timeline">
+        {% for movement in movements %}
+        <div class="ticket-timeline-item">
+            <div class="movement-date"><strong>{{ movement.movement_date.strftime('%d') }}</strong><span>{{ movement.movement_date.strftime('%m/%Y') }}</span><small>{{ movement.movement_date.strftime('%H:%M') }}</small></div>
+            <div class="movement-line"><span></span></div>
+            <div class="movement-content">
+                <div class="movement-header"><div><strong>{{ movement.author or 'Autor não informado' }}</strong><small>{% if movement.external_action_number %}Ação #{{ movement.external_action_number }} · {% endif %}{{ movement.organization or 'Organização não identificada' }} · {{ movement.movement_type|status_label }}</small></div>{% if movement.status_after %}<span class="status-pill {{ movement.status_after|status_class }}">{{ movement.status_after|status_label }}</span>{% endif %}</div>
+                {% if movement_is_email(movement.description, movement.author) %}<div class="email-origin-badge">Resposta recebida por e-mail e registrada no Movidesk</div>{% endif %}
+                <div class="movement-description ticket-rich-text">{{ movement.description|format_ticket_text }}</div>
+                {% set linked_files = attachments_by_movement.get(movement.id, []) %}
+                {% if linked_files %}
+                <div class="movement-attachments">
+                    {% for attachment in linked_files %}
+                    <a href="/tickets/{{ ticket.id }}/attachments/{{ attachment.id }}/download">📎 {{ attachment.original_name }} <small>({{ attachment.size_bytes|fmt_size }})</small></a>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                <div class="movement-footer">
+                    {% if movement.waiting_on_after %}<span>Aguardando: <b>{{ movement.waiting_on_after|status_label }}</b></span>{% endif %}
+                    {% if movement.evidence_url %}<a href="{{ movement.evidence_url }}" target="_blank" rel="noopener">Abrir evidência</a>{% endif %}
+                    <span>Origem: <b>{{ 'Importação Movidesk' if movement.source_origin in ['MOVIDESK_EXCEL','MOVIDESK_REPROCESSADO'] else 'Registro manual' }}</b></span>
+                    <span>Registrado por {{ movement.created_by.full_name if movement.created_by else 'usuário não informado' }}</span><a href="https://www.flexsmart.movidesk.com/" target="_blank" rel="noopener">Ver acompanhamento completo: procure o ticket #{{ ticket.ticket_number }}</a>
+                </div>
+            </div>
+        </div>
+        {% else %}<div class="empty-state large-empty"><strong>Nenhuma movimentação cadastrada.</strong><span>Adicione a primeira resposta ou atualização recebida.</span></div>{% endfor %}
+    </div>
+</section>
+{% endblock %}

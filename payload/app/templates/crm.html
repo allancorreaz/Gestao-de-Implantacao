@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}CRM e registros{% endblock %}
+{% block heading %}CRM e registros{% endblock %}
+{% block subheading %}<p class="page-subtitle">Observações, perguntas, respostas e evidências vinculadas aos registros da implantação.</p>{% endblock %}
+
+{% block content %}
+<section class="panel filter-panel">
+<form method="get" class="filter-row">
+<label>Entidade<select name="entity_type"><option value="">Todas</option>{% for value in entity_types %}<option value="{{ value }}" {% if selected_entity == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></label>
+<label>Tipo<select name="interaction_type"><option value="">Todos</option>{% for value in ['OBSERVACAO','PERGUNTA','RESPOSTA','EVIDENCIA'] %}<option value="{{ value }}" {% if selected_type == value %}selected{% endif %}>{{ value|status_label }}</option>{% endfor %}</select></label>
+<label>Status<select name="status"><option value="">Todos</option>{% for value in ['ABERTA','RESPONDIDA','ENCERRADA'] %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ value|status_label }}</option>{% endfor %}</select></label>
+<button class="button secondary" type="submit">Filtrar</button>
+</form>
+</section>
+{% if can_add_interactions %}
+<details class="panel form-panel"><summary>Novo registro CRM</summary>
+<form method="post" action="/crm/add" class="grid-form">
+<input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="return_to" value="/crm">
+<label>Tipo da entidade<select name="entity_type"><option value="TASK">Tarefa</option><option value="TICKET">Ticket</option><option value="PENDENCY">Pendência</option><option value="MODULE">Módulo</option><option value="STAGE">Etapa</option><option value="ACTIVITY">Atividade</option><option value="DECISION">Decisão</option><option value="OTHER">Outro</option></select></label>
+<label>ID da entidade<input type="number" name="entity_id" min="1" required></label>
+<label>Tipo<select name="interaction_type"><option value="OBSERVACAO">Observação</option><option value="PERGUNTA">Pergunta</option><option value="RESPOSTA">Resposta</option><option value="EVIDENCIA">Evidência</option></select></label>
+<label>Responsável<select name="assigned_to_id"><option value="">Sem responsável</option>{% for item in users %}<option value="{{ item.id }}">{{ item.full_name }}</option>{% endfor %}</select></label>
+<label class="wide">Assunto<input name="subject"></label>
+<label class="wide">Conteúdo<textarea name="content" rows="4" required></textarea></label>
+<button class="button primary" type="submit">Registrar</button>
+</form></details>
+{% endif %}
+<section class="panel">
+<div class="panel-header"><div><p class="eyebrow">Histórico central</p><h2>Interações registradas</h2></div><span>{{ interactions|length }} exibidas</span></div>
+<div class="crm-feed">
+{% for item in interactions %}
+<article class="crm-entry">
+<div class="crm-entry-meta"><span class="status-pill status-neutral">{{ item.interaction_type|status_label }}</span><strong>{{ item.entity_type }} #{{ item.entity_id }}</strong><small>{{ item.created_at|fmt_date }}</small></div>
+<div class="crm-entry-body"><h3>{{ item.subject or 'Registro sem assunto' }}</h3><p>{{ item.content }}</p><small>Registrado por {{ item.created_by.full_name if item.created_by else 'Sistema' }}{% if item.assigned_to %} · Responsável: {{ item.assigned_to.full_name }}{% endif %}</small></div>
+<div class="crm-entry-status"><span class="status-pill {{ item.status|status_class }}">{{ item.status|status_label }}</span>{% if can_add_interactions %}<form method="post" action="/crm/{{ item.id }}/status" class="inline-form"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="return_to" value="/crm"><select name="status"><option value="ABERTA" {% if item.status == 'ABERTA' %}selected{% endif %}>Aberta</option><option value="RESPONDIDA" {% if item.status == 'RESPONDIDA' %}selected{% endif %}>Respondida</option><option value="ENCERRADA" {% if item.status == 'ENCERRADA' %}selected{% endif %}>Encerrada</option></select><button class="mini-button">Salvar</button></form>{% endif %}</div>
+</article>
+{% else %}<div class="empty-state large-empty"><strong>Nenhuma interação registrada.</strong><span>Use este espaço para dúvidas, observações e evidências rastreáveis.</span></div>{% endfor %}
+</div>
+</section>
+{% endblock %}

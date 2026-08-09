@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Segredos e dados locais
+.env
+*.bak
+*.log
+data/*.db
+data/*.sqlite*
+data/uploads/
+data/attachments/
+backups/
+
+# Build
+build/
+dist/
+*.spec
+installer/payload/
+installer/output/
+
+# IDE / SO
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+logs/

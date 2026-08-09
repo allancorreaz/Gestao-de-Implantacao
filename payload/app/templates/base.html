@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <meta name="theme-color" content="#175c8c">
+    <meta name="application-name" content="Implantação Flex Smart">
+    <title>{% block title %}Centro de Controle da Implantação{% endblock %}</title>
+    <link rel="manifest" href="{{ url_for('static', path='manifest.webmanifest') }}">
+    <link rel="icon" sizes="192x192" href="{{ url_for('static', path='icons/icon-192.png') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', path='icons/icon-192.png') }}">
+    <link rel="stylesheet" href="{{ url_for('static', path='styles.css') }}">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-mark">FS</div>
+            <div>
+                <strong>Flex Smart</strong>
+                <span>Implantação Cavaguti</span>
+            </div>
+        </div>
+        <nav class="nav-list" aria-label="Navegação principal">
+            <a class="nav-item {% if request.url.path == '/' %}active{% endif %}" href="/"><span class="nav-icon">◫</span>Visão executiva</a>
+            <details class="nav-group" open><summary>Implantação</summary>
+              <a class="nav-item" href="/methodology"><span class="nav-icon">▦</span>Modelo, etapas e prazos</a>
+              <a class="nav-item" href="/planning/trainings"><span class="nav-icon">▷</span>Treinamentos e recursos</a>
+              <a class="nav-item" href="/modules"><span class="nav-icon">◇</span>Módulos e checklists</a>
+              <a class="nav-item" href="/validations"><span class="nav-icon">✓</span>Validação de dados</a>
+            </details>
+            <details class="nav-group" open><summary>Operação e registros</summary>
+              <a class="nav-item" href="/tickets"><span class="nav-icon">#</span>Tickets Movidesk</a>
+              <a class="nav-item" href="/tasks"><span class="nav-icon">□</span>Tarefas</a>
+              <a class="nav-item" href="/pendencies"><span class="nav-icon">!</span>Pendências</a>
+              <a class="nav-item" href="/crm"><span class="nav-icon">✎</span>CRM e registros</a>
+              <a class="nav-item" href="/imports"><span class="nav-icon">⇩</span>Importações ERP</a>
+            </details>
+            <details class="nav-group"><summary>Governança</summary>
+              <a class="nav-item" href="/governance">Governança executiva</a><a class="nav-item" href="/governance/criteria">Critérios e aprovações</a><a class="nav-item" href="/governance/go-live">Plano de virada</a><a class="nav-item" href="/governance/meetings">Reuniões</a><a class="nav-item" href="/governance/comparisons">Bimer × Flex Smart</a><a class="nav-item" href="/governance/risks">Gestão de riscos</a><a class="nav-item" href="/governance/history">Histórico amigável</a><a class="nav-item" href="/decisions">Decisões</a><a class="nav-item" href="/dependencies">Dependências</a><a class="nav-item" href="/responsibilities">Responsabilidades</a>
+            </details>
+            {% if is_admin %}<details class="nav-group" open><summary>Administração</summary>
+              <a class="nav-item" href="/data/import"><span class="nav-icon">⇧</span>Dados / Importação</a><a class="nav-item" href="/data/export"><span class="nav-icon">⇩</span>Dados / Exportação</a><a class="nav-item" href="/admin/users"><span class="nav-icon">♙</span>Usuários e acessos</a><a class="nav-item" href="/admin/audit"><span class="nav-icon">◉</span>Auditoria e rastreio</a>
+            </details>{% endif %}
+        </nav>
+        <div class="sidebar-footer">
+            <div class="mini-progress">
+                <span>Implantação</span>
+                <strong>{{ project_progress }}%</strong>
+            </div>
+            <div class="progress-track"><span style="width: {{ project_progress }}%"></span></div>
+            <small class="db-chip">Banco: {{ database_backend }}</small>
+            <button id="install-app" class="link-button" type="button" hidden>Instalar aplicativo</button>
+            <a class="export-link" href="/profile/password">Alterar minha senha</a>
+            <form method="post" action="/logout">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <button class="link-button" type="submit">Sair</button>
+            </form>
+        </div>
+    </aside>
+
+    <main class="main-content">
+        <header class="topbar">
+            <div>
+                <p class="eyebrow">{{ project.name }}</p>
+                <h1>{% block heading %}Painel{% endblock %}</h1>
+                {% block subheading %}{% endblock %}
+            </div>
+            <div class="topbar-actions">
+                {% block page_actions %}{% endblock %}
+                <div class="user-chip">
+                    <span class="avatar">{{ user.full_name[:1] }}</span>
+                    <div>
+                        <strong>{{ user.full_name }}</strong>
+                        <small>{{ user.organization }} · {{ user.role }}</small>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        {% if message %}<div class="notice info">{{ message }}</div>{% endif %}
+        {% if user.role in ['CONSULTA','DIRETORIA'] %}
+        <div class="notice info">Seu perfil é somente leitura. Você pode usar filtros e exportar relatórios, mas não pode alterar registros.</div>
+        {% elif user.role == 'PADRAO' %}
+        <div class="notice info">Seu perfil pode assumir tarefas, atualizar tarefas próprias e registrar observações, perguntas e evidências. Cadastros estruturais são exclusivos dos administradores.</div>
+        {% endif %}
+
+        {% block content %}{% endblock %}
+    </main>
+</div>
+<script>
+document.querySelectorAll('[data-confirm]').forEach((el) => {
+    el.addEventListener('submit', (event) => {
+        if (!confirm(el.dataset.confirm)) event.preventDefault();
+    });
+});
+
+document.querySelectorAll('[data-toggle-target]').forEach((button) => {
+    button.addEventListener('click', () => {
+        const target = document.querySelector(button.dataset.toggleTarget);
+        if (target) target.hidden = !target.hidden;
+    });
+});
+
+let installPrompt = null;
+const installButton = document.getElementById('install-app');
+window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    installPrompt = event;
+    installButton.hidden = false;
+});
+installButton?.addEventListener('click', async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt = null;
+    installButton.hidden = true;
+});
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('/static/service-worker.js'));
+}
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

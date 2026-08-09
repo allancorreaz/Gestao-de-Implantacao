@@ -1,0 +1,10 @@
+{
+  "appId": "br.com.cavaguti.implantacao",
+  "appName": "Implantação Flex Smart",
+  "webDir": "www",
+  "server": {
+    "url": "__SERVER_URL__",
+    "cleartext": false,
+    "allowNavigation": ["__SERVER_HOST__"]
+  }
+}

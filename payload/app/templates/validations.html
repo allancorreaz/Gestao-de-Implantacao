@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Dados para validar{% endblock %}
+{% block heading %}Dados para validar{% endblock %}
+{% block content %}
+<section class="metric-grid four">
+    <article class="metric-card"><span>Registros listados</span><strong>{{ totals.total }}</strong></article>
+    <article class="metric-card"><span>Validados</span><strong>{{ totals.validated }}</strong></article>
+    <article class="metric-card"><span>Pendentes</span><strong>{{ totals.pending }}</strong></article>
+    <article class="metric-card"><span>Problemas encontrados</span><strong>{{ totals.errors }}</strong></article>
+</section>
+<div class="page-actions filters">
+    <form method="get" class="inline-form">
+        <label>Tipo<select name="entity"><option value="">Todos</option>{% for item in entity_types %}<option value="{{ item }}" {% if selected_entity == item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
+        <label>Status<select name="status"><option value="">Todos</option>{% for item in ['PENDENTE','EM_VALIDACAO','VALIDADO','COM_ERRO'] %}<option value="{{ item }}" {% if selected_status == item %}selected{% endif %}>{{ item|status_label }}</option>{% endfor %}</select></label>
+        <button class="button secondary" type="submit">Filtrar</button>
+    </form>
+</div>
+{% if editable %}
+<details class="panel form-panel">
+    <summary>Adicionar registro à amostragem</summary>
+    <form method="post" action="/validations/add" class="grid-form">
+        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+        <label>Tipo<input name="entity_type" required placeholder="PRODUTO"></label>
+        <label>Identificador<input name="record_identifier" required placeholder="020291"></label>
+        <label>Descrição<input name="description" placeholder="Monobloco 150"></label>
+        <label>Responsável<select name="assigned_to_id">{% for item in users %}<option value="{{ item.id }}">{{ item.full_name }}</option>{% endfor %}</select></label>
+        <button class="button primary" type="submit">Adicionar</button>
+    </form>
+</details>
+{% endif %}
+<section class="panel">
+    <div class="panel-header"><div><p class="eyebrow">Amostragem</p><h2>Lista de registros</h2></div><span class="status-pill status-neutral">Mínimo recomendado: 30</span></div>
+    <div class="table-wrap"><table>
+        <thead><tr><th>Tipo</th><th>Registro</th><th>Status</th><th>Responsável</th><th>Problemas</th><th>Atualização</th></tr></thead>
+        <tbody>{% for item in records %}<tr>
+            <td><span class="entity-chip">{{ item.entity_type }}</span></td>
+            <td><strong>{{ item.record_identifier }}</strong><small>{{ item.description }}</small></td>
+            <td>{% if editable %}<form method="post" action="/validations/{{ item.id }}/update" class="inline-edit"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><select name="status">{% for value in ['PENDENTE','EM_VALIDACAO','VALIDADO','COM_ERRO'] %}<option value="{{ value }}" {% if item.status == value %}selected{% endif %}>{{ value|status_label }}</option>{% endfor %}</select><input type="number" min="0" name="found_issues" value="{{ item.found_issues }}" title="Problemas"><input type="hidden" name="notes" value="{{ item.notes }}"><button class="mini-button" type="submit">Salvar</button></form>{% else %}<span class="status-pill {{ item.status|status_class }}">{{ item.status|status_label }}</span>{% endif %}</td>
+            <td>{{ item.assigned_to.full_name if item.assigned_to else 'Não definido' }}</td>
+            <td>{{ item.found_issues }}</td>
+            <td>{{ item.updated_at|fmt_date }}</td>
+        </tr>{% else %}<tr><td colspan="6" class="empty-state">Nenhum registro encontrado.</td></tr>{% endfor %}</tbody>
+    </table></div>
+</section>
+{% endblock %}
